@@ -1,0 +1,8 @@
+{
+  "ruleset_version": "demo-2026-12-01",
+  "disclaimer": "Demo operational thresholds only; not medical advice or a substitute for local safety policy.",
+  "wbgt_c": [26.0, 29.0, 32.0],
+  "feels_like_c": [32.0, 38.0, 44.0],
+  "route_max_c": [35.0, 40.0, 45.0],
+  "long_duration_minutes": 120
+}

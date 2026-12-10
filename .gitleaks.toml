@@ -1,0 +1,15 @@
+title = "HeatOps secret scan"
+
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "The internal Compose service URL is not an API key"
+targetRules = ["generic-api-key"]
+condition = "AND"
+paths = [
+  '''n8n/workflows/[^/]+\.json$''',
+  '''tests/unit/test_n8n_async_poller\.py$''',
+]
+regexTarget = "line"
+regexes = ['''http://api:8000/api/v1/internal/assessments''']

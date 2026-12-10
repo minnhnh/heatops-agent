@@ -1,0 +1,156 @@
+{
+  "name": "HeatOps - Async Assessment Poller",
+  "nodes": [
+    {
+      "parameters": {"rule": {"interval": [{"field": "minutes", "minutesInterval": 1}]}},
+      "id": "58b56a4e-739b-448a-a881-6cb226cb1858",
+      "name": "Every Minute",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [240, 300]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "http://api:8000/api/v1/internal/assessments",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendQuery": true,
+        "queryParameters": {"parameters": [
+          {"name": "status", "value": "waiting_external"},
+          {"name": "limit", "value": "25"},
+          {"name": "offset", "value": "0"}
+        ]},
+        "options": {"timeout": 30000}
+      },
+      "id": "5f375b66-e875-45fc-a74f-6d978d2cd948",
+      "name": "List Waiting Jobs",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [460, 300]
+    },
+    {
+      "parameters": {
+        "jsCode": "const response = $input.first().json;\nif (!Array.isArray(response.items)) throw new Error('Assessment list response is invalid');\nreturn response.items.filter(job => job.status === 'waiting_external' && typeof job.job_id === 'string').slice(0, 25).map(job => ({json: {job_id: job.job_id}}));"
+      },
+      "id": "bd0b60b6-35f1-4d68-a760-f1cbf4434c63",
+      "name": "Expand Waiting Jobs",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [680, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ 'http://api:8000/api/v1/assessments/' + encodeURIComponent($json.job_id) + '/poll' }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {"response": {"response": {"fullResponse": true, "neverError": true}}, "timeout": 30000}
+      },
+      "id": "a4a59bf9-bd16-49f3-b866-8c1a50c7dfd9",
+      "name": "Poll Existing Activity",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [900, 300],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "return $input.all().map(item => {\n  const reply = item.json;\n  const body = reply.body || {};\n  const status = Number(reply.statusCode);\n  if (status === 200 && typeof body.job_id === 'string') {\n    if (body.activity_status === 'processing') return {json: {kind: 'processing', job_id: body.job_id}};\n    if (body.activity_status === 'completed' && body.status === 'evaluating') return {json: {kind: 'completed', job_id: body.job_id}};\n    if (body.activity_status === 'failed') return {json: {kind: 'failed', job_id: body.job_id, error_code: body.error_code || 'route_failed'}};\n  }\n  return {json: {kind: 'api_error', status_code: Number.isFinite(status) ? status : 502}};\n});"
+      },
+      "id": "1abcc775-e0f9-41aa-8a06-bb93ce504744",
+      "name": "Classify Poll Result",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1120, 300]
+    },
+    {
+      "parameters": {
+        "conditions": {"options": {"caseSensitive": true, "leftValue": "", "typeValidation": "strict", "version": 2}, "conditions": [{"id": "9bb8aae0-d3d3-4dc4-a188-1dad46023ec8", "leftValue": "={{ $json.kind }}", "rightValue": "completed", "operator": {"type": "string", "operation": "equals"}}], "combinator": "and"},
+        "options": {}
+      },
+      "id": "3a0f774d-a393-4730-ac07-3ca3ac99ff06",
+      "name": "Route Completed?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [1340, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ 'http://api:8000/api/v1/assessments/' + encodeURIComponent($json.job_id) + '/evaluate' }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {"timeout": 30000}
+      },
+      "id": "f847a9e6-8ce7-47ec-ae49-a4cf893162c5",
+      "name": "Evaluate Risk",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1560, 200]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ 'http://api:8000/api/v1/assessments/' + encodeURIComponent($json.job_id) + '/summarize' }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {"timeout": 30000}
+      },
+      "id": "4a9591cf-aa7d-47cf-870d-62eab029512e",
+      "name": "Summarize Assessment",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1780, 200]
+    },
+    {
+      "parameters": {
+        "conditions": {"options": {"caseSensitive": true, "leftValue": "", "typeValidation": "strict", "version": 2}, "conditions": [{"id": "37767af5-dcdc-4a43-b1fa-b3a3568bccf2", "leftValue": "={{ $json.kind }}", "rightValue": "failed", "operator": {"type": "string", "operation": "equals"}}], "combinator": "and"},
+        "options": {}
+      },
+      "id": "5d00cd6b-a464-43e0-9690-9a31f08a1b95",
+      "name": "Route Failed?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [1560, 430]
+    },
+    {
+      "parameters": {
+        "jsCode": "return $input.all().map(item => ({json: {event: 'route_failed', job_id: item.json.job_id, error_code: item.json.error_code}}));"
+      },
+      "id": "efc4b2d9-e80f-464f-b008-81d87d36e7d7",
+      "name": "Prepare Error Event",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1780, 390]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ 'http://api:8000/api/v1/assessments/' + encodeURIComponent($json.job_id) + '/notify' }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {"response": {"response": {"fullResponse": true, "neverError": true}}, "timeout": 30000}
+      },
+      "id": "3e8c0fdb-11b1-414f-85ad-bcae676f3d23",
+      "name": "Notify Failed Route",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [2000, 390],
+      "onError": "continueRegularOutput"
+    }
+  ],
+  "connections": {
+    "Every Minute": {"main": [[{"node": "List Waiting Jobs", "type": "main", "index": 0}]]},
+    "List Waiting Jobs": {"main": [[{"node": "Expand Waiting Jobs", "type": "main", "index": 0}]]},
+    "Expand Waiting Jobs": {"main": [[{"node": "Poll Existing Activity", "type": "main", "index": 0}]]},
+    "Poll Existing Activity": {"main": [[{"node": "Classify Poll Result", "type": "main", "index": 0}]]},
+    "Classify Poll Result": {"main": [[{"node": "Route Completed?", "type": "main", "index": 0}]]},
+    "Route Completed?": {"main": [[{"node": "Evaluate Risk", "type": "main", "index": 0}], [{"node": "Route Failed?", "type": "main", "index": 0}]]},
+    "Evaluate Risk": {"main": [[{"node": "Summarize Assessment", "type": "main", "index": 0}]]},
+    "Route Failed?": {"main": [[{"node": "Prepare Error Event", "type": "main", "index": 0}], []]},
+    "Prepare Error Event": {"main": [[{"node": "Notify Failed Route", "type": "main", "index": 0}]]}
+  },
+  "active": false,
+  "settings": {"executionOrder": "v1"}
+}

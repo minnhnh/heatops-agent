@@ -1,0 +1,109 @@
+{
+  "name": "HeatOps - Assessment Webhook",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "heatops-assessments",
+        "authentication": "headerAuth",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "c9ae4414-2f7e-4812-95de-389fa5539ed7",
+      "name": "Receive Assessment",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [240, 300],
+      "webhookId": "heatops-assessments"
+    },
+    {
+      "parameters": {
+        "jsCode": "const input = $input.first().json;\nconst headers = input.headers || {};\nconst key = headers['idempotency-key'] || headers['Idempotency-Key'];\nconst body = input.body;\nconst bad = (code, message) => [{json: {valid: false, statusCode: 400, response: {error: {code, message}}}}];\nif (typeof key !== 'string' || key.trim().length < 1 || key.trim().length > 255) return bad('invalid_idempotency_key', 'Provide a stable Idempotency-Key header (1-255 characters).');\nif (!body || typeof body !== 'object' || Array.isArray(body)) return bad('invalid_payload', 'Request body must be a JSON object.');\nconst allowed = ['location', 'scheduled_at', 'activity_type', 'duration_minutes', 'reference_temperature_c', 'routing', 'notification'];\nconst payload = Object.fromEntries(allowed.filter(name => Object.prototype.hasOwnProperty.call(body, name)).map(name => [name, body[name]]));\nif (!payload.location || !payload.scheduled_at || !payload.activity_type || !payload.duration_minutes) return bad('invalid_payload', 'Required assessment fields are missing.');\nreturn [{json: {valid: true, idempotencyKey: key.trim(), payload}}];"
+      },
+      "id": "ec1d97a2-1055-4b7d-8ba3-f975e991a502",
+      "name": "Normalize Input",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [460, 300]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {"caseSensitive": true, "leftValue": "", "typeValidation": "strict", "version": 2},
+          "conditions": [
+            {
+              "id": "b30be0e9-3c22-49eb-925e-d13d1fd92617",
+              "leftValue": "={{ $json.valid }}",
+              "rightValue": true,
+              "operator": {"type": "boolean", "operation": "equals"}
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "91df66ef-b261-48a2-989d-deb2a7c1997f",
+      "name": "Input Valid?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [680, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://api:8000/api/v1/assessments",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {"name": "Idempotency-Key", "value": "={{ $json.idempotencyKey }}"},
+            {"name": "Content-Type", "value": "application/json"}
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.payload) }}",
+        "options": {
+          "response": {"response": {"fullResponse": true, "neverError": true}},
+          "timeout": 30000
+        }
+      },
+      "id": "accbfb60-320f-473e-aeba-463928ae2e1c",
+      "name": "Create Assessment",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [900, 220],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "const result = $input.first().json;\nconst status = Number(result.statusCode);\nconst body = result.body || {};\nif (status === 200 || status === 201) {\n  if (typeof body.job_id === 'string') return [{json: {statusCode: status, response: {job_id: body.job_id, status: body.status, created: body.created}}}];\n  return [{json: {statusCode: 502, response: {error: {code: 'invalid_backend_response', message: 'Assessment API returned an invalid response.'}}}}];\n}\nif (status >= 400 && status < 500) {\n  return [{json: {statusCode: status, response: {error: {code: body.error?.code || 'assessment_rejected', message: 'Assessment request was rejected by the API.'}}}}];\n}\nreturn [{json: {statusCode: 502, response: {error: {code: 'assessment_api_unavailable', message: 'Assessment API is temporarily unavailable.'}}}}];"
+      },
+      "id": "1b64123d-aabb-42df-a20e-9704771e2e48",
+      "name": "Classify API Response",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1120, 220]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify($json.response) }}",
+        "options": {"responseCode": "={{ $json.statusCode }}"}
+      },
+      "id": "35e626e2-fde0-488d-a8b7-5e526f5a30b9",
+      "name": "Respond to Caller",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [1340, 300]
+    }
+  ],
+  "connections": {
+    "Receive Assessment": {"main": [[{"node": "Normalize Input", "type": "main", "index": 0}]]},
+    "Normalize Input": {"main": [[{"node": "Input Valid?", "type": "main", "index": 0}]]},
+    "Input Valid?": {"main": [[{"node": "Create Assessment", "type": "main", "index": 0}], [{"node": "Respond to Caller", "type": "main", "index": 0}]]},
+    "Create Assessment": {"main": [[{"node": "Classify API Response", "type": "main", "index": 0}]]},
+    "Classify API Response": {"main": [[{"node": "Respond to Caller", "type": "main", "index": 0}]]}
+  },
+  "active": false,
+  "settings": {"executionOrder": "v1"}
+}

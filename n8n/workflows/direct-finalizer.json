@@ -1,0 +1,125 @@
+{
+  "name": "HeatOps - Direct Assessment Finalizer",
+  "nodes": [
+    {
+      "parameters": {"rule": {"interval": [{"field": "minutes", "minutesInterval": 1}]}},
+      "id": "39fb245b-f79d-41ef-a8e3-f11fdb3e96b0",
+      "name": "Every Minute",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [240, 300]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "http://api:8000/api/v1/internal/assessments",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendQuery": true,
+        "queryParameters": {"parameters": [
+          {"name": "status", "value": "evaluating"},
+          {"name": "limit", "value": "25"},
+          {"name": "offset", "value": "0"}
+        ]},
+        "options": {"timeout": 30000}
+      },
+      "id": "ce58d71f-df57-4788-97b7-49628a5a8abd",
+      "name": "List Evaluating Jobs",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [460, 180]
+    },
+    {
+      "parameters": {
+        "jsCode": "const response = $input.first().json;\nif (!Array.isArray(response.items)) throw new Error('Assessment list response is invalid');\nreturn response.items.filter(job => job.status === 'evaluating' && typeof job.job_id === 'string').slice(0, 25).map(job => ({json: {job_id: job.job_id}}));"
+      },
+      "id": "143b829b-b1ea-4dd9-87aa-ebd0055e6f70",
+      "name": "Expand Evaluating Jobs",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [680, 180]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ 'http://api:8000/api/v1/assessments/' + encodeURIComponent($json.job_id) + '/evaluate' }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {"timeout": 30000}
+      },
+      "id": "58981c11-789b-49bb-a466-91e039f1f61b",
+      "name": "Evaluate Direct Job",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [900, 180]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ 'http://api:8000/api/v1/assessments/' + encodeURIComponent($json.job_id) + '/summarize' }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {"timeout": 30000}
+      },
+      "id": "240edc82-deac-4d40-bfc0-cbdf68e9755c",
+      "name": "Summarize Evaluated Job",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1120, 180]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "http://api:8000/api/v1/internal/assessments",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendQuery": true,
+        "queryParameters": {"parameters": [
+          {"name": "status", "value": "summarizing"},
+          {"name": "limit", "value": "25"},
+          {"name": "offset", "value": "0"}
+        ]},
+        "options": {"timeout": 30000}
+      },
+      "id": "55d6585d-7d7d-4ce8-9594-62b664f89d6a",
+      "name": "List Summarizing Jobs",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [460, 440]
+    },
+    {
+      "parameters": {
+        "jsCode": "const response = $input.first().json;\nif (!Array.isArray(response.items)) throw new Error('Assessment list response is invalid');\nreturn response.items.filter(job => job.status === 'summarizing' && typeof job.job_id === 'string').slice(0, 25).map(job => ({json: {job_id: job.job_id}}));"
+      },
+      "id": "dc2ae2c8-b562-4f7d-88e7-55ce9120ab42",
+      "name": "Expand Summarizing Jobs",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [680, 440]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ 'http://api:8000/api/v1/assessments/' + encodeURIComponent($json.job_id) + '/summarize' }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {"timeout": 30000}
+      },
+      "id": "4dfda522-5ac0-44dd-a15f-3a8201933332",
+      "name": "Summarize Pending Job",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [900, 440]
+    }
+  ],
+  "connections": {
+    "Every Minute": {"main": [[{"node": "List Evaluating Jobs", "type": "main", "index": 0}, {"node": "List Summarizing Jobs", "type": "main", "index": 0}]]},
+    "List Evaluating Jobs": {"main": [[{"node": "Expand Evaluating Jobs", "type": "main", "index": 0}]]},
+    "Expand Evaluating Jobs": {"main": [[{"node": "Evaluate Direct Job", "type": "main", "index": 0}]]},
+    "Evaluate Direct Job": {"main": [[{"node": "Summarize Evaluated Job", "type": "main", "index": 0}]]},
+    "List Summarizing Jobs": {"main": [[{"node": "Expand Summarizing Jobs", "type": "main", "index": 0}]]},
+    "Expand Summarizing Jobs": {"main": [[{"node": "Summarize Pending Job", "type": "main", "index": 0}]]}
+  },
+  "active": false,
+  "settings": {"executionOrder": "v1"}
+}

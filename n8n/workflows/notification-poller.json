@@ -1,0 +1,108 @@
+{
+  "name": "HeatOps - Notification Poller",
+  "nodes": [
+    {
+      "parameters": {"rule": {"interval": [{"field": "minutes", "minutesInterval": 1}]}},
+      "id": "03ca2586-251b-4214-a8c7-2c1b2408cee7",
+      "name": "Every Minute",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [240, 300]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "http://api:8000/api/v1/internal/assessments",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendQuery": true,
+        "queryParameters": {"parameters": [
+          {"name": "status", "value": "notifying"},
+          {"name": "limit", "value": "25"},
+          {"name": "offset", "value": "0"}
+        ]},
+        "options": {"timeout": 30000}
+      },
+      "id": "a598c927-06e5-4204-8275-a852bb6291bb",
+      "name": "List Pending Notifications",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [460, 300]
+    },
+    {
+      "parameters": {
+        "jsCode": "const response = $input.first().json;\nif (!Array.isArray(response.items)) throw new Error('Notification list response is invalid');\nreturn response.items.filter(job => job.status === 'notifying' && typeof job.job_id === 'string').slice(0, 25).map(job => ({json: {job_id: job.job_id}}));"
+      },
+      "id": "3258d019-b1c7-4447-99f0-e9c03fa30559",
+      "name": "Expand Notifications",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [680, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ 'http://api:8000/api/v1/assessments/' + encodeURIComponent($json.job_id) + '/notify' }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {"response": {"response": {"fullResponse": true, "neverError": true}}, "timeout": 30000}
+      },
+      "id": "45b67558-91e0-4cfb-9c31-33c7258dfbbc",
+      "name": "Attempt Notification",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [900, 300],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "http://api:8000/api/v1/internal/assessments/failed-notifications",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendQuery": true,
+        "queryParameters": {"parameters": [{"name": "limit", "value": "25"}]},
+        "options": {"timeout": 30000}
+      },
+      "id": "7062836f-9635-44c5-ae77-384436422b7d",
+      "name": "List Failed Alerts",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [460, 500]
+    },
+    {
+      "parameters": {
+        "jsCode": "const response = $input.first().json;\nif (!Array.isArray(response.items)) throw new Error('Failed alert list response is invalid');\nreturn response.items.filter(job => job.status === 'failed' && typeof job.job_id === 'string').slice(0, 25).map(job => ({json: {job_id: job.job_id}}));"
+      },
+      "id": "ed94f11c-71ef-4fc2-8f6a-54783df8845e",
+      "name": "Expand Failed Alerts",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [680, 500]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ 'http://api:8000/api/v1/assessments/' + encodeURIComponent($json.job_id) + '/notify' }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {"response": {"response": {"fullResponse": true, "neverError": true}}, "timeout": 30000}
+      },
+      "id": "cc81816a-913e-41ae-8dd6-dc032e0f6967",
+      "name": "Attempt Failed Alert",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [900, 500],
+      "onError": "continueRegularOutput"
+    }
+  ],
+  "connections": {
+    "Every Minute": {"main": [[{"node": "List Pending Notifications", "type": "main", "index": 0}, {"node": "List Failed Alerts", "type": "main", "index": 0}]]},
+    "List Pending Notifications": {"main": [[{"node": "Expand Notifications", "type": "main", "index": 0}]]},
+    "Expand Notifications": {"main": [[{"node": "Attempt Notification", "type": "main", "index": 0}]]},
+    "List Failed Alerts": {"main": [[{"node": "Expand Failed Alerts", "type": "main", "index": 0}]]},
+    "Expand Failed Alerts": {"main": [[{"node": "Attempt Failed Alert", "type": "main", "index": 0}]]}
+  },
+  "active": false,
+  "settings": {"executionOrder": "v1"}
+}

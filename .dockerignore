@@ -1,0 +1,17 @@
+.git
+.github
+.venv
+.tmp
+.test-artifacts
+__pycache__
+*.pyc
+.mypy_cache
+.pytest_cache
+.ruff_cache
+.env
+.env.*
+!.env.example
+data
+logs
+docs
+tests

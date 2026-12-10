@@ -1,0 +1,12 @@
+{
+  "location": {"latitude": 33.4484, "longitude": -112.074},
+  "scheduled_at": "2027-01-15T14:00:00Z",
+  "activity_type": "outdoor_maintenance",
+  "duration_minutes": 120,
+  "reference_temperature_c": 35.0,
+  "routing": {
+    "enabled": true,
+    "destination": {"latitude": 33.502, "longitude": -112.03}
+  },
+  "notification": {"channel": "none"}
+}
