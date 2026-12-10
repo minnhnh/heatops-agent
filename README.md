@@ -1,12 +1,102 @@
 # HeatOps Agent
 
-HeatOps Agent is an AI-assisted automation system for assessing operational heat risk from location, time, environmental data, and temperature-aware routing.
+HeatOps Agent turns a JSON request for outdoor work into a traceable heat-risk assessment. An n8n webhook accepts the request, FastAPI records an idempotent job, a provider supplies environmental data and optional temperature-aware routing, and a deterministic engine produces a risk level and summary. A mock provider makes the full API flow reproducible without external credentials.
 
-The project is currently under active development. The first implementation milestone provides a FastAPI service, local test tooling, and Docker Compose definitions for the API, PostgreSQL, and n8n.
+This portfolio project demonstrates API and webhook integration, JSON contracts, asynchronous workflow orchestration, an MCP adapter for FortyGuard, and constrained agent planning. The planner currently uses a deterministic fallback; no live LLM adapter is configured. The n8n exports are provided, but live import and end-to-end n8n execution still need verification on a machine with Docker.
+
+## Use case and architecture
+
+A field operations coordinator needs to assess a scheduled outdoor task before dispatch. They submit a location, time, duration, and optional destination. HeatOps records the request once, collects conditions, tracks any asynchronous route activity by its existing activity ID, evaluates versioned demo thresholds, and returns a readable explanation. The same idempotency key and payload reuse the original job instead of submitting another route.
+
+```mermaid
+flowchart LR
+    Caller["Caller: JSON request"] --> Webhook["n8n webhook"]
+    Webhook --> API["FastAPI assessment API"]
+    API <--> DB[(PostgreSQL)]
+    API --> Planner["Agent planner and tool policy"]
+    Planner --> Provider["Mock provider or FortyGuard MCP adapter"]
+    Provider --> FortyGuard["FortyGuard MCP tools, when enabled"]
+    Pollers["n8n scheduled pollers"] --> API
+    API --> Risk["Versioned risk rules and summary"]
+    API --> Notification["Mock or Slack notification"]
+```
+
+| Component | Role |
+| --- | --- |
+| FastAPI, Pydantic | Typed HTTP endpoints and strict JSON validation |
+| SQLAlchemy, Alembic, PostgreSQL | Job state, tool-run audit trail, uniqueness constraints, migrations |
+| n8n | Authenticated webhook, asynchronous polling, finalization, notification |
+| MCP adapter | `env_params`, `temperature_routing`, and `temperature_routing_read` operations for FortyGuard |
+| Agent planner and policy | Versioned tool plan, allowlist, structured-output validation, safe fallback |
+| Pytest, Ruff, mypy, GitHub Actions, Gitleaks | Automated quality and secret checks |
+
+## Quickstart: mock assessment
+
+Prerequisites: Docker with Compose and PowerShell 7. The first image download may take longer than the commands below. Run these from the repository root. The mock mode needs no FortyGuard key or paid API call.
+
+```powershell
+git clone https://github.com/minnhnh/heatops-agent.git
+cd heatops-agent
+Copy-Item .env.example .env
+[Convert]::ToHexString([Security.Cryptography.RandomNumberGenerator]::GetBytes(32)).ToLowerInvariant()
+```
+
+Run the final command three times and paste the **three different** values into `POSTGRES_PASSWORD`, `INTERNAL_API_TOKEN`, and `N8N_ENCRYPTION_KEY` in the local `.env`. Keep `TEMPERATURE_PROVIDER=mock`, `MOCK_PROVIDER_SCENARIO=direct_success`, and `NOTIFICATION_MODE=mock`. Do not commit `.env`.
+
+```powershell
+docker compose up -d --build
+docker compose run --rm api python -m alembic upgrade head
+curl.exe --fail http://127.0.0.1:8000/health/ready
+```
+
+Submit the [sample JSON request](n8n/samples/assessment-request.json), read the existing route activity once, then evaluate and summarize the job. The request includes an origin, scheduled time, 120-minute outdoor task, and destination:
+
+```json
+{"location":{"latitude":33.4484,"longitude":-112.074},"scheduled_at":"2027-01-15T14:00:00Z","activity_type":"outdoor_maintenance","duration_minutes":120,"routing":{"enabled":true,"destination":{"latitude":33.502,"longitude":-112.03}}}
+```
+
+The file also includes a reference temperature for optional live-provider experiments. PowerShell masks the internal token while you enter the value from `.env`; the token is not written to a script or printed in the response.
+
+```powershell
+$body = Get-Content n8n/samples/assessment-request.json -Raw
+$key = "demo-" + [guid]::NewGuid().ToString("N")
+$created = Invoke-RestMethod -Method Post -Uri http://127.0.0.1:8000/api/v1/assessments -Headers @{ "Idempotency-Key" = $key } -ContentType application/json -Body $body
+$created | ConvertTo-Json
+
+$token = Read-Host "INTERNAL_API_TOKEN from local .env" -MaskInput
+$internalHeaders = @{ "X-Internal-Token" = $token }
+$jobUrl = "http://127.0.0.1:8000/api/v1/assessments/$($created.job_id)"
+$poll = Invoke-RestMethod -Method Post -Uri "$jobUrl/poll" -Headers $internalHeaders
+$poll | Select-Object activity_id, activity_status, status
+$evaluated = Invoke-RestMethod -Method Post -Uri "$jobUrl/evaluate" -Headers $internalHeaders
+$finished = Invoke-RestMethod -Method Post -Uri "$jobUrl/summarize" -Headers $internalHeaders
+$finished | Select-Object job_id, status, risk_level, summary
+
+$duplicate = Invoke-RestMethod -Method Post -Uri http://127.0.0.1:8000/api/v1/assessments -Headers @{ "Idempotency-Key" = $key } -ContentType application/json -Body $body
+$duplicate | ConvertTo-Json
+```
+
+With the default mock scenario, the create response has this shape (the UUID changes on each run):
+
+```json
+{"job_id":"<UUID>","status":"waiting_external","created":true}
+```
+
+The poll response includes `activity_id` and `activity_status: "completed"`; the final job has `status: "completed"`, `risk_level: "extreme"`, a `risk_result` with `ruleset_version: "demo-2026-12-01"`, and a summary. The repeated POST returns the same `job_id` with `created: false`. For an asynchronous example, set `MOCK_PROVIDER_SCENARIO=async_success` before starting Compose and poll again while `activity_status` is `processing`.
+
+The equivalent curl request for a new assessment is:
+
+```powershell
+curl.exe -X POST http://127.0.0.1:8000/api/v1/assessments -H "Content-Type: application/json" -H "Idempotency-Key: curl-demo-001" --data-binary "@n8n/samples/assessment-request.json"
+```
+
+To exercise the webhook, import the four [n8n workflow exports](n8n/workflows) into `http://127.0.0.1:5678`, attach a Header Auth credential with header name `X-HeatOps-Webhook-Secret` to the webhook and a separate Header Auth credential with header name `X-Internal-Token` to every internal HTTP Request node, then publish the workflows. Send the same sample JSON to the webhook's production URL with its secret header and a stable `Idempotency-Key`. The sections below describe each workflow and its failure mapping. The API endpoints are covered by integration tests; live Compose and n8n execution remain to be checked.
 
 ## Local development
 
 Python 3.12 or 3.13 is supported.
+
+Use the Compose quickstart for assessment requests. Starting only Uvicorn without a migrated PostgreSQL database supports liveness checks but not persistence-backed assessments.
 
 ```powershell
 python -m venv .venv
@@ -172,12 +262,23 @@ GitHub Actions runs Ruff, formatting, mypy, and unit/contract tests on Python 3.
 
 The CI jobs force `TEMPERATURE_PROVIDER=mock` and `RUN_FORTYGUARD_LIVE_TESTS=0`. They require no FortyGuard key and make no paid provider requests. Local integration runs skip the PostgreSQL-specific test unless `TEST_POSTGRES_URL` points to a migrated PostgreSQL database. The workflow uses GitHub's pip download cache; it does not cache a virtual environment or credentials.
 
+The test strategy has four layers: unit tests for schema validation, planner policy, risk rules and error paths; a reusable contract suite for provider implementations; API and repository integration tests for lifecycle, concurrency, retry and notification behavior; and PostgreSQL migration/integration checks in CI. Workflow-export tests validate n8n JSON structure and response mapping. The live FortyGuard connection test is explicitly gated and is excluded from normal CI.
+
 ```powershell
 .venv\Scripts\python -m ruff check .
 .venv\Scripts\python -m ruff format --check .
 .venv\Scripts\python -m mypy src tests
 .venv\Scripts\python -m pytest
 ```
+
+## Current limits and next steps
+
+- The mock provider stores route activities in one API process; restarting the process clears that mock state. PostgreSQL still retains the job and tool-run history. Use the mock flow as a local demonstration, not a durable external provider.
+- The planner and summarizer have structured model interfaces, but no live LLM adapter is configured. Deterministic fallback is the current behavior.
+- The n8n exports have automated structure tests, but import, scheduling and webhook execution have not yet been verified against a running n8n instance. Docker is unavailable in the current development environment; screenshots and a video are pending that live check.
+- The local Compose stack is bound to loopback. Public deployment needs authentication, ingress limits and HTTPS as described in [Security notes](#security-notes).
+
+Next, run the four n8n workflows end to end, capture redacted screenshots and a short demo, exercise the failure and duplicate-webhook paths, and validate the complete setup from a fresh clone. The risk thresholds are **demo operational thresholds only**; they are not medical advice or a substitute for local safety policy.
 
 ## n8n assessment webhook
 
@@ -199,9 +300,9 @@ The notification MVP uses Slack Incoming Webhooks. `NOTIFICATION_MODE=mock` is t
 
 Import `n8n/workflows/notification-poller.json` and `n8n/workflows/direct-finalizer.json`. Bind the same `X-Internal-Token` Header Auth credential to every HTTP Request node. The notification workflow checks `notifying` jobs and failed jobs eligible for an error alert, then calls `/notify`. The direct finalizer moves `evaluating` jobs through `/evaluate` and `/summarize`, and resumes jobs left in `summarizing`. Both exports are inactive and contain no credentials. The notification and finalizer workflows still require live Docker/n8n validation.
 
-## Docker Compose
+## Docker Compose details
 
-Copy `.env.example` to `.env` and set `POSTGRES_PASSWORD`, `INTERNAL_API_TOKEN`, and `N8N_ENCRYPTION_KEY` to three different random values. Compose refuses to start when any of these is empty. For each value, generate 32 random bytes in PowerShell and paste the resulting hex string into `.env`:
+The quickstart above creates `.env` and applies migrations. Keep an existing local `.env` when returning to this section. Compose refuses to start when `POSTGRES_PASSWORD`, `INTERNAL_API_TOKEN`, or `N8N_ENCRYPTION_KEY` is empty. Generate 32 random bytes for each value in PowerShell:
 
 ```powershell
 [Convert]::ToHexString([Security.Cryptography.RandomNumberGenerator]::GetBytes(32)).ToLowerInvariant()
