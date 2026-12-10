@@ -37,9 +37,11 @@ jobs:
       - name: Check formatting
         run: python -m ruff format --check .
       - name: Check types
-        run: python -m mypy src tests
+        run: python -m mypy src tests scripts
       - name: Run unit and contract tests
         run: python -m pytest tests/unit tests/contracts -q -p no:cacheprovider
+      - name: Run isolated mock demo
+        run: python scripts/demo_mock.py --scenario all
 
   integration:
     name: Integration tests (PostgreSQL)

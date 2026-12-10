@@ -30,7 +30,19 @@ flowchart LR
 | Agent planner and policy | Versioned tool plan, allowlist, structured-output validation, safe fallback |
 | Pytest, Ruff, mypy, GitHub Actions, Gitleaks | Automated quality and secret checks |
 
-## Quickstart: mock assessment
+## Demo without Docker
+
+Install the Python development dependencies and run the isolated mock demo:
+
+```powershell
+python -m venv .venv
+.venv\Scripts\python -m pip install -e ".[dev]"
+.venv\Scripts\python scripts/demo_mock.py --scenario all
+```
+
+The runner uses the real API handlers with an in-process HTTP client and a fresh in-memory SQLite database for each scenario. It demonstrates a completed assessment, asynchronous processing, retry after a transient timeout, terminal failure, mock notification, and duplicate-request protection without reading or changing a persistent demo database. It does not execute n8n. See the [demo guide](docs/DEMO.md) for expected output and a short walkthrough.
+
+## Quickstart: Docker Compose mock assessment
 
 Prerequisites: Docker with Compose and PowerShell 7. The first image download may take longer than the commands below. Run these from the repository root. The mock mode needs no FortyGuard key or paid API call.
 
@@ -258,7 +270,7 @@ After evaluation, trusted callers can run `POST /api/v1/assessments/{job_id}/sum
 
 ## Quality checks
 
-GitHub Actions runs Ruff, formatting, mypy, and unit/contract tests on Python 3.12 and 3.13. A separate job starts PostgreSQL 16, applies and checks Alembic migrations, then runs integration tests, including a concurrent idempotency check against PostgreSQL. Gitleaks scans committed files and history using `.gitleaks.toml`; its narrow allowlist covers only the internal Compose URL that otherwise looks like a generic API key.
+GitHub Actions runs Ruff, formatting, mypy, unit/contract tests, and the isolated mock demo on Python 3.12 and 3.13. A separate job starts PostgreSQL 16, applies and checks Alembic migrations, then runs integration tests, including a concurrent idempotency check against PostgreSQL. Gitleaks scans committed files and history using `.gitleaks.toml`; its narrow allowlist covers only the internal Compose URL that otherwise looks like a generic API key.
 
 The CI jobs force `TEMPERATURE_PROVIDER=mock` and `RUN_FORTYGUARD_LIVE_TESTS=0`. They require no FortyGuard key and make no paid provider requests. Local integration runs skip the PostgreSQL-specific test unless `TEST_POSTGRES_URL` points to a migrated PostgreSQL database. The workflow uses GitHub's pip download cache; it does not cache a virtual environment or credentials.
 
@@ -267,7 +279,7 @@ The test strategy has four layers: unit tests for schema validation, planner pol
 ```powershell
 .venv\Scripts\python -m ruff check .
 .venv\Scripts\python -m ruff format --check .
-.venv\Scripts\python -m mypy src tests
+.venv\Scripts\python -m mypy src tests scripts
 .venv\Scripts\python -m pytest
 ```
 

@@ -273,7 +273,9 @@ async def test_retryable_timeouts_use_backoff_and_record_attempts(
     reads = [run for run in runs if run.tool_name == "temperature_routing_read"]
     assert environment.attempt_count == 2
     assert submission.attempt_count == 2
-    assert [run.attempt_count for run in reads] == [2, 1]
+    assert len(reads) == 2
+    assert next(run for run in reads if run.status == ToolRunStatus.PROCESSING).attempt_count == 2
+    assert next(run for run in reads if run.status == ToolRunStatus.COMPLETED).attempt_count == 1
     assert delays == [0.25, 0.25, 0.25]
     retry_records = [
         record for record in handler.records if record.msg == "provider_retry_scheduled"

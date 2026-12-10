@@ -111,7 +111,8 @@ async def test_service_lists_filtered_jobs_with_pagination(db_session: AsyncSess
     queued_page = await service.list_jobs(JobStatus.QUEUED, limit=1, offset=1)
 
     assert len(queued_page) == 1
-    assert queued_page[0].id == jobs[2].id
+    queued_in_stable_order = sorted(jobs[1:], key=lambda job: (job.created_at, job.id))
+    assert queued_page[0].id == queued_in_stable_order[1].id
 
 
 @pytest.mark.parametrize(
