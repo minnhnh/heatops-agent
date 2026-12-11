@@ -48,6 +48,8 @@ The runner uses the real API handlers with an in-process HTTP client and a fresh
 
 The graphic summarizes an actual `--scenario all` run. It omits per-run job IDs and credentials; it is a results visualization, not an n8n screenshot. Live n8n screenshots remain pending Docker-based verification.
 
+[Watch the two-minute mock API walkthrough](docs/assets/heatops-mock-walkthrough.mp4). This silent, animated walkthrough is based on the runner's verified output; it is not a recording of a live n8n execution. The editable [video source](docs/video-source/) is included.
+
 ## Quickstart: Docker Compose mock assessment
 
 Prerequisites: Docker with Compose and PowerShell 7. The first image download may take longer than the commands below. Run these from the repository root. The mock mode needs no FortyGuard key or paid API call.
@@ -293,7 +295,7 @@ The test strategy has four layers: unit tests for schema validation, planner pol
 
 - The mock provider stores route activities in one API process; restarting the process clears that mock state. PostgreSQL still retains the job and tool-run history. Use the mock flow as a local demonstration, not a durable external provider.
 - The planner and summarizer have structured model interfaces, but no live LLM adapter is configured. Deterministic fallback is the current behavior.
-- The n8n exports have automated structure tests, but import, scheduling and webhook execution have not yet been verified against a running n8n instance. Docker is unavailable in the current development environment; screenshots and a video are pending that live check.
+- The n8n exports have automated structure tests, but import, scheduling and webhook execution have not yet been verified against a running n8n instance. Docker is unavailable in the current development environment; live n8n screenshots and a screen-recorded webhook demo are pending that check.
 - The local Compose stack is bound to loopback. Public deployment needs authentication, ingress limits and HTTPS as described in [Security notes](#security-notes).
 
 Next, run the four n8n workflows end to end, capture redacted screenshots and a short demo, exercise the failure and duplicate-webhook paths, and validate the complete setup from a fresh clone. The risk thresholds are **demo operational thresholds only**; they are not medical advice or a substitute for local safety policy.

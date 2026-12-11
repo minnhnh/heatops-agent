@@ -1,0 +1,30 @@
+<template>
+<style>
+#root {position:absolute;inset:0;background:#f4f5f1;color:#102c32;font-family:Inter,Arial,sans-serif;overflow:hidden}
+.stage{position:absolute;inset:0;padding:95px 112px;background:#f4f5f1}
+.eyebrow{font-size:28px;font-weight:700;letter-spacing:0.12em;text-transform:uppercase;color:#1d739e;margin-bottom:38px}
+.title{font-size:84px;line-height:1.05;font-weight:800;letter-spacing:-0.045em;max-width:1500px}
+.sub{font-size:39px;color:#446169;margin-top:25px}
+.terminal{position:absolute;left:112px;right:112px;top:420px;height:470px;background:#102c32;border-radius:20px;border-top:14px solid #1d739e;box-shadow:0 22px 55px #102c3222}
+.terminal-head{font:28px 'IBM Plex Mono',monospace;color:#9bd7c8;padding:40px 52px 18px}
+.terminal-line{position:absolute;left:52px;right:52px;top:140px;font:700 51px/1.3 'IBM Plex Mono',monospace;color:#f1f8f4;white-space:normal}
+.prompt{color:#73d8b6;margin-right:14px}
+.progress{position:absolute;bottom:0;left:0;height:14px;width:100%;background:#1d739e;transform-origin:left center}
+.footer{position:absolute;bottom:75px;left:112px;font-size:30px;color:#60777c}
+.counter{position:absolute;bottom:75px;right:112px;font:30px 'IBM Plex Mono',monospace;color:#60777c}
+</style>
+<div id="root" data-composition-id="async" data-width="1920" data-height="1080">
+ <div id="async-stage" class="clip stage" data-start="0" data-duration="15">
+  <div class="eyebrow">HeatOps / isolated mock API demo</div>
+  <div class="title">The activity keeps its ID</div><div class="sub">Asynchronous read</div>
+  <div class="terminal"><div class="terminal-head">$ python scripts/demo_mock.py --scenario async_success</div><div id="async-line-0" class="clip terminal-line" data-start="0.0" data-duration="3.75" data-hold><span class="prompt">›</span>Submit the route once</div><div id="async-line-1" class="clip terminal-line" data-start="3.75" data-duration="3.75" data-hold><span class="prompt">›</span>First read: processing</div><div id="async-line-2" class="clip terminal-line" data-start="7.5" data-duration="3.75" data-hold><span class="prompt">›</span>Second read: completed</div><div id="async-line-3" class="clip terminal-line" data-start="11.25" data-duration="3.75" data-hold><span class="prompt">›</span>Same activity ID on both reads</div></div>
+  <div class="footer">Results from deterministic local scenarios · no live n8n execution</div>
+  <div class="counter">04 / 08</div>
+ </div>
+</div>
+<script>
+const tl=gsap.timeline({paused:true});
+tl.fromTo("#async-line-0",{opacity:0,x:28},{opacity:1,x:0,duration:0.25,ease:"power2.out"},0.0);tl.fromTo("#async-line-1",{opacity:0,x:28},{opacity:1,x:0,duration:0.25,ease:"power2.out"},3.75);tl.fromTo("#async-line-2",{opacity:0,x:28},{opacity:1,x:0,duration:0.25,ease:"power2.out"},7.5);tl.fromTo("#async-line-3",{opacity:0,x:28},{opacity:1,x:0,duration:0.25,ease:"power2.out"},11.25);
+window.__timelines["async"]=tl;
+</script>
+</template>
