@@ -1,5 +1,7 @@
 # HeatOps Agent
 
+[![CI](https://github.com/minnhnh/heatops-agent/actions/workflows/ci.yml/badge.svg)](https://github.com/minnhnh/heatops-agent/actions/workflows/ci.yml)
+
 HeatOps Agent turns a JSON request for outdoor work into a traceable heat-risk assessment. An n8n webhook accepts the request, FastAPI records an idempotent job, a provider supplies environmental data and optional temperature-aware routing, and a deterministic engine produces a risk level and summary. A mock provider makes the full API flow reproducible without external credentials.
 
 This portfolio project demonstrates API and webhook integration, JSON contracts, asynchronous workflow orchestration, an MCP adapter for FortyGuard, and constrained agent planning. The planner currently uses a deterministic fallback; no live LLM adapter is configured. The n8n exports are provided, but live import and end-to-end n8n execution still need verification on a machine with Docker.
