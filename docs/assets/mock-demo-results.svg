@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="700" viewBox="0 0 1200 700" role="img" aria-labelledby="title description">
+  <title id="title">HeatOps isolated mock API demo results</title>
+  <desc id="description">Four reproducible mock scenarios: direct success, asynchronous success, transient timeout recovery, and terminal failure. Every repeated request reuses its original job.</desc>
+  <rect width="1200" height="700" fill="#0b1320"/>
+  <rect x="28" y="28" width="1144" height="644" rx="22" fill="#111e2e" stroke="#294056" stroke-width="2"/>
+  <text x="60" y="80" fill="#8fdad0" font-family="Segoe UI, Arial, sans-serif" font-size="17" font-weight="700" letter-spacing="2">HEATOPS AGENT / DEMO EVIDENCE</text>
+  <text x="60" y="126" fill="#f3f7fb" font-family="Segoe UI, Arial, sans-serif" font-size="34" font-weight="700">Four mock API paths, one repeatable run</text>
+  <text x="60" y="157" fill="#a9bdcd" font-family="Segoe UI, Arial, sans-serif" font-size="18">Real FastAPI handlers · isolated SQLite · deterministic mock provider · no external credentials</text>
+
+  <rect x="60" y="194" width="528" height="187" rx="16" fill="#172a36" stroke="#3c746f"/>
+  <circle cx="88" cy="223" r="7" fill="#60d7a6"/>
+  <text x="108" y="230" fill="#f3f7fb" font-family="Segoe UI, Arial, sans-serif" font-size="22" font-weight="700">Direct success</text>
+  <text x="76" y="267" fill="#b8d5d6" font-family="Consolas, monospace" font-size="16">completed  ·  risk: extreme</text>
+  <text x="76" y="297" fill="#b8d5d6" font-family="Consolas, monospace" font-size="16">route submit: 1  ·  route read: 1</text>
+  <text x="76" y="327" fill="#b8d5d6" font-family="Consolas, monospace" font-size="16">activity: mock-route-0001</text>
+  <text x="76" y="357" fill="#7ee7be" font-family="Consolas, monospace" font-size="16">mock notification: sent</text>
+
+  <rect x="612" y="194" width="528" height="187" rx="16" fill="#172a36" stroke="#4b7395"/>
+  <circle cx="640" cy="223" r="7" fill="#76bcf2"/>
+  <text x="660" y="230" fill="#f3f7fb" font-family="Segoe UI, Arial, sans-serif" font-size="22" font-weight="700">Asynchronous success</text>
+  <text x="628" y="267" fill="#b8d5d6" font-family="Consolas, monospace" font-size="16">processing → completed</text>
+  <text x="628" y="297" fill="#b8d5d6" font-family="Consolas, monospace" font-size="16">route submit: 1  ·  route reads: 2</text>
+  <text x="628" y="327" fill="#b8d5d6" font-family="Consolas, monospace" font-size="16">same activity ID on both reads</text>
+  <text x="628" y="357" fill="#91d7fa" font-family="Consolas, monospace" font-size="16">final risk: extreme</text>
+
+  <rect x="60" y="401" width="528" height="187" rx="16" fill="#172a36" stroke="#9d754f"/>
+  <circle cx="88" cy="430" r="7" fill="#f1ba72"/>
+  <text x="108" y="437" fill="#f3f7fb" font-family="Segoe UI, Arial, sans-serif" font-size="22" font-weight="700">Transient timeout recovery</text>
+  <text x="76" y="474" fill="#b8d5d6" font-family="Consolas, monospace" font-size="16">completed  ·  risk: extreme</text>
+  <text x="76" y="504" fill="#b8d5d6" font-family="Consolas, monospace" font-size="16">provider attempts: 2 per operation</text>
+  <text x="76" y="534" fill="#b8d5d6" font-family="Consolas, monospace" font-size="16">recorded route submission: 1</text>
+  <text x="76" y="564" fill="#f3c58e" font-family="Consolas, monospace" font-size="16">route reads: 2  ·  final: completed</text>
+
+  <rect x="612" y="401" width="528" height="187" rx="16" fill="#172a36" stroke="#925d69"/>
+  <circle cx="640" cy="430" r="7" fill="#ee8b9e"/>
+  <text x="660" y="437" fill="#f3f7fb" font-family="Segoe UI, Arial, sans-serif" font-size="22" font-weight="700">Terminal provider failure</text>
+  <text x="628" y="474" fill="#b8d5d6" font-family="Consolas, monospace" font-size="16">failed  ·  provider_terminal</text>
+  <text x="628" y="504" fill="#b8d5d6" font-family="Consolas, monospace" font-size="16">environment attempt: 1</text>
+  <text x="628" y="534" fill="#b8d5d6" font-family="Consolas, monospace" font-size="16">route submissions: 0</text>
+  <text x="628" y="564" fill="#f1a9b5" font-family="Consolas, monospace" font-size="16">job terminates cleanly</text>
+
+  <line x1="60" y1="613" x2="1140" y2="613" stroke="#294056"/>
+  <text x="60" y="646" fill="#d6e5ee" font-family="Consolas, monospace" font-size="16">ALL SCENARIOS: duplicate_created=false  ·  job_count=1</text>
+  <text x="1140" y="646" fill="#91aabd" font-family="Segoe UI, Arial, sans-serif" font-size="14" text-anchor="end">Mock API runner; n8n not executed</text>
+</svg>

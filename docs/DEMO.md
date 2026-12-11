@@ -23,6 +23,8 @@ You can run one scenario with `--scenario direct_success`, `async_success`, `tim
 
 Every scenario repeats the same POST with the same idempotency key. The runner asserts that the duplicate returns the original job with `created=false`, leaves `job_count=1`, and adds no tool runs. Successful routed scenarios assert exactly one `temperature_routing_submit`; every read keeps that submission's activity ID. The risk result asserts the versioned rule set and a deterministic summary. For `direct_success`, the notification channel is requested as Slack but the mock transport records a local `sent` result.
 
+The [mock results graphic](assets/mock-demo-results.svg) summarizes a local `--scenario all` run without per-run job IDs. It is suitable for a portfolio overview; use the live runner output to show individual assertions during the walkthrough. It does not represent an n8n execution.
+
 The runner uses SQLAlchemy metadata to create its disposable SQLite schema. PostgreSQL migrations and concurrency are checked separately by GitHub Actions. This runner does **not** validate n8n import, webhook authentication, Docker Compose startup, or the live FortyGuard MCP service.
 
 The no-Docker commands were verified from a fresh checkout on Python 3.13 on 2026-12-11. Creating the virtual environment took about 8 seconds; dependency installation plus all four scenarios took about 75 seconds with the machine's pip cache available. Ruff, formatting, mypy, and the full local test suite also passed (276 passed, 2 skipped). Download time can vary on a cold machine or slower connection.

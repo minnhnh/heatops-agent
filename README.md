@@ -44,6 +44,10 @@ python -m venv .venv
 
 The runner uses the real API handlers with an in-process HTTP client and a fresh in-memory SQLite database for each scenario. It demonstrates a completed assessment, asynchronous processing, retry after a transient timeout, terminal failure, mock notification, and duplicate-request protection without reading or changing a persistent demo database. It does not execute n8n. See the [demo guide](docs/DEMO.md) for expected output and a short walkthrough.
 
+![Summary of four isolated mock API demo scenarios](docs/assets/mock-demo-results.svg)
+
+The graphic summarizes an actual `--scenario all` run. It omits per-run job IDs and credentials; it is a results visualization, not an n8n screenshot. Live n8n screenshots remain pending Docker-based verification.
+
 ## Quickstart: Docker Compose mock assessment
 
 Prerequisites: Docker with Compose and PowerShell 7. The first image download may take longer than the commands below. Run these from the repository root. The mock mode needs no FortyGuard key or paid API call.
