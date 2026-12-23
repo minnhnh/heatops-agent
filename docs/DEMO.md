@@ -25,6 +25,8 @@ Every scenario repeats the same POST with the same idempotency key. The runner a
 
 The [mock results graphic](assets/mock-demo-results.svg) summarizes a local `--scenario all` run without per-run job IDs. It is suitable for a portfolio overview; use the live runner output to show individual assertions during the walkthrough. It does not represent an n8n execution.
 
+The [two-minute mock API video](assets/heatops-mock-walkthrough.mp4) is a silent, animated walkthrough of the runner's verified results, including success, asynchronous reads, retries, failure, and duplicate protection. It is not a live screen recording. Its editable HyperFrames files are in [`video-source/`](video-source/).
+
 The runner uses SQLAlchemy metadata to create its disposable SQLite schema. PostgreSQL migrations and concurrency are checked separately by GitHub Actions. This runner does **not** validate n8n import, webhook authentication, Docker Compose startup, or the live FortyGuard MCP service.
 
 The no-Docker commands were verified from a fresh checkout on Python 3.13 on 2026-12-11. Creating the virtual environment took about 8 seconds; dependency installation plus all four scenarios took about 75 seconds with the machine's pip cache available. Ruff, formatting, mypy, and the full local test suite also passed (276 passed, 2 skipped). Download time can vary on a cold machine or slower connection.
@@ -43,4 +45,4 @@ Do not show `.env`, credential editors, authentication headers, terminal history
 
 Follow the [Compose quickstart](../README.md#quickstart-docker-compose-mock-assessment), import and publish the four n8n workflows, then send the same [sample JSON](../n8n/samples/assessment-request.json) twice to the production webhook URL with the same `Idempotency-Key`. The first response should be HTTP `201`, the repeat HTTP `200`, and both should contain the same `job_id`. Check the n8n execution view and the API's persisted tool runs to confirm that the route was submitted once and later read by activity ID.
 
-Use a new idempotency key for a new demonstration. This avoids deleting or resetting the Compose database. `docker compose down` stops the stack but keeps its volumes; do not use `docker compose down --volumes` as a routine demo reset because it removes the saved PostgreSQL and n8n data. A fresh Compose run, live webhook execution, screenshots, and the final video remain pending until Docker is available.
+Use a new idempotency key for a new demonstration. This avoids deleting or resetting the Compose database. `docker compose down` stops the stack but keeps its volumes; do not use `docker compose down --volumes` as a routine demo reset because it removes the saved PostgreSQL and n8n data. A fresh Compose run, live webhook execution, n8n screenshots, and a screen-recorded webhook demo remain pending until Docker is available.
